@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>симулейшн фром диспатчер</title>
+<style>
+body {background:#101b20;color:#d9eee5;font:16px Arial;max-width:850px;margin:25px auto;padding:15px}
+section {background:#192b30;padding:16px;border-radius:8px;margin:12px 0}
+#radar {position:relative;height:240px;overflow:hidden;background:repeating-radial-gradient(circle,#102c24 0 38px,#35634c 39px 40px);border-radius:8px}
+#runway {position:absolute;top:45%;left:30%;width:40%;text-align:center;background:#45545a;padding:10px 0;border:1px dashed white}
+.plane {position:absolute;color:#9bf6bd;font-size:13px;transition:left 1s}
+button {padding:8px;background:#a0e6bc;border:0;border-radius:5px;cursor:pointer}
+.flight {display:flex;justify-content:space-between;align-items:center;padding:6px;border-bottom:1px solid #40544e}
+pre {height:180px;overflow:auto;white-space:pre-wrap;color:#a0e6bc;font-size:13px}
+</style>
+<h1>симулейшн фром диспатчер</h1>
+<section>Очки: <b id="score">0</b> | Полоса: <b id="status">...</b></section>
+<div id="radar"><div id="runway">— RWY 01 —</div></div>
+<section><h2>Рейсы</h2><div id="flights"></div></section>
+<section><h2>Логи системы</h2><button onclick="clearLogs()">Очистить логи 🧹</button><pre id="logs"></pre></section>
+<script>
+async function update() {
+  try {
+    const s = await fetch('/state').then(r => r.json());
+    document.querySelector('#score').textContent = s.score;
+    document.querySelector('#status').textContent = s.busy ? 'Занята' : 'Свободна';
+    document.querySelector('#flights').innerHTML = s.planes.map(p =>
+      `<div class="flight">${p.id} — ${p.kind}<button onclick="approve('${p.id}')">Разрешить</button></div>`).join('') || 'Ожидание рейсов...';
+    document.querySelectorAll('.plane').forEach(p => p.remove());
+    s.planes.forEach((p,i) => {
+      const el = document.createElement('span');
+      el.className = 'plane'; el.textContent = '✈ ' + p.id;
+      el.style.left = (8 + (i%4)*23) + '%'; el.style.top = (i<4?15:78) + '%';
+      document.querySelector('#radar').append(el);
+    });
+    document.querySelector('#logs').textContent = s.logs.join('\n');
+  } catch(e) { document.querySelector('#status').textContent = 'Нет связи'; }
+}
+async function approve(id) { await fetch('/approve/'+id,{method:'POST'}); await update(); }
+async function clearLogs() {
+  try {
+    const r = await fetch('/logs/clear', {method:'POST'});
+    if (!r.ok) throw new Error('clear failed');
+    document.querySelector('#logs').textContent = '';
+    await update();
+  } catch(e) { alert('Не удалось очистить логи'); }
+}
+update(); setInterval(update,1000);
+</script>
+</html>
